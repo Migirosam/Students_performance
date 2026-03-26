@@ -1,1 +1,199 @@
+# Final Project: Data Science Pipeline
+# Steps: Load, Clean, Analyse, Visualise, Model (bonus)
+# Replace 'students_clean.csv' with your dataset file if needed.
 
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, r2_score
+
+# Step 1 — Load & Explore (5 marks)
+file_path = "students_performance.csv"   # <-- change if using another dataset
+df = pd.read_csv(file_path)
+
+# Basic exploration outputs (print or display in notebook)
+print("Shape:", df.shape)
+print("Columns:", df.columns.tolist())
+print("Data types:\n", df.dtypes)
+print("\nFirst 10 rows:")
+display(df.head(10))
+
+# Short dataset description (write 2-3 sentences in your report)
+# Example: "This dataset contains student demographic and score information including ..."
+
+# Step 3 — Clean the Data (10 marks)
+# 1) Count missing values
+missing_counts = df.isnull().sum()
+print("\nMissing values per column:\n", missing_counts)
+
+# 2) Strategy for handling missing values:
+# Choose strategy per column (example heuristics):
+# - Numeric columns with outliers -> median
+# - Numeric columns without extreme skew -> mean (or median anyway)
+# - Categorical columns -> mode or fill with 'Unknown'
+# - If a column has many missing values (e.g., >40%), consider dropping it (comment and justify)
+
+# Example generic cleaning (customize per your dataset):
+df_clean = df.copy()
+
+# For numeric columns: fill numeric NaNs with median
+num_cols = df_clean.select_dtypes(include=[np.number]).columns.tolist()
+for col in num_cols:
+    if df_clean[col].isnull().any():
+        median_val = df_clean[col].median()
+        df_clean[col].fillna(median_val, inplace=True)
+        print(f"Filled NaNs in numeric column '{col}' with median = {median_val}")
+
+# For object (text/categorical) columns: fill NaNs with mode or 'Unknown'
+cat_cols = df_clean.select_dtypes(include=['object', 'category']).columns.tolist()
+for col in cat_cols:
+    if df_clean[col].isnull().any():
+        try:
+            mode_val = df_clean[col].mode(dropna=True)[0]
+        except IndexError:
+            mode_val = "Unknown"
+        df_clean[col].fillna(mode_val, inplace=True)
+        print(f"Filled NaNs in categorical column '{col}' with mode/Unknown = {mode_val}")
+
+# 3) Remove duplicates
+n_before = df_clean.shape[0]
+df_clean.drop_duplicates(inplace=True)
+n_after = df_clean.shape[0]
+print(f"Dropped {n_before - n_after} duplicate rows")
+
+# 4) Standardise at least one text column to lowercase
+# Choose a logical text column, e.g., 'gender' or 'race/ethnicity' or 'parental level of education'
+# Replace 'gender' below with an actual column name from your dataset if different
+text_col = None
+for candidate in ['gender', 'sex', 'Gender', 'race/ethnicity', 'parental level of education', 'parental_level_of_education']:
+    if candidate in df_clean.columns:
+        text_col = candidate
+        break
+
+if text_col:
+    df_clean[text_col] = df_clean[text_col].str.lower().str.strip()
+    print(f"Standardised text column '{text_col}' to lowercase")
+
+# 5) Save cleaned dataset
+clean_file = "my_project_clean.csv"
+df_clean.to_csv(clean_file, index=False)
+print(f"Cleaned dataset saved to {clean_file}")
+
+# Step 4 — Analyse (10 marks)
+# Write 3 questions and answer using groupby() or value_counts().
+# Example questions (adapt to your dataset's columns):
+# Q1: Which gender has the highest average math score?
+# Q2: Which parental level of education corresponds to highest average reading score?
+# Q3: How many students per lunch type?
+
+# Ensure the dataset has the columns used below; adjust names to match your dataset.
+
+questions_answers = {}
+
+# Example 1: average math score by gender
+if 'math score' in df_clean.columns and text_col in df_clean.columns:
+    q1 = df_clean.groupby(text_col)['math score'].mean().sort_values(ascending=False)
+    questions_answers['Q1'] = q1
+    print("\nQ1: Average math score by", text_col)
+    display(q1)
+
+# Example 2: average reading score by parental education (if exists)
+if 'reading score' in df_clean.columns:
+    parent_col = None
+    for cand in ['parental level of education', 'parental_level_of_education', 'parental_education']:
+        if cand in df_clean.columns:
+            parent_col = cand
+            break
+    if parent_col:
+        q2 = df_clean.groupby(parent_col)['reading score'].mean().sort_values(ascending=False)
+        questions_answers['Q2'] = q2
+        print("\nQ2: Average reading score by", parent_col)
+        display(q2)
+
+# Example 3: count students by lunch type
+for lunch_col in ['lunch', 'Lunch']:
+    if lunch_col in df_clean.columns:
+        q3 = df_clean[lunch_col].value_counts()
+        questions_answers['Q3'] = q3
+        print("\nQ3: Student counts by", lunch_col)
+        display(q3)
+        break
+
+# For each result, write 1-2 sentences interpreting (do this in your report/README)
+
+# Step 5 — Visualise (15 marks)
+sns.set(style="whitegrid")
+
+# Chart 1: Bar chart comparing a numeric value across categories
+# Example: average math score by gender (if available)
+if 'math score' in df_clean.columns and text_col in df_clean.columns:
+    plt.figure(figsize=(8,5))
+    order = df_clean.groupby(text_col)['math score'].mean().sort_values(ascending=False).index
+    sns.barplot(x=text_col, y='math score', data=df_clean, order=order)
+    plt.title('Average Math Score by ' + text_col.capitalize())
+    plt.xlabel(text_col.capitalize())
+    plt.ylabel('Average Math Score')
+    plt.tight_layout()
+    plt.show()
+
+# Chart 2: Histogram showing the distribution of a numeric column (math score)
+if 'math score' in df_clean.columns:
+    plt.figure(figsize=(8,5))
+    sns.histplot(df_clean['math score'], bins=10, kde=False)
+    plt.title('Distribution of Math Scores')
+    plt.xlabel('Math Score')
+    plt.ylabel('Count')
+    plt.tight_layout()
+    plt.show()
+
+# Chart 3: Scatter plot of reading vs writing (if columns exist)
+if 'reading score' in df_clean.columns and 'writing score' in df_clean.columns:
+    plt.figure(figsize=(8,6))
+    sns.scatterplot(x='reading score', y='writing score', data=df_clean, hue=text_col if text_col else None)
+    plt.title('Reading vs Writing Scores')
+    plt.xlabel('Reading Score')
+    plt.ylabel('Writing Score')
+    plt.tight_layout()
+    plt.show()
+
+# For each chart, write 1-2 sentences explaining in your report.
+
+# Step 6 — Machine Learning (Bonus) (10 bonus marks)
+# Choose a numeric target to predict, e.g., 'math score'
+target = 'math score'
+if target in df_clean.columns:
+    # Select simple feature set. Remove target and non-numeric or id columns
+    X = df_clean.drop(columns=[target])
+    # For simplicity convert categorical features using one-hot encoding
+    X = pd.get_dummies(X, drop_first=True)
+    y = df_clean[target]
+
+    # Train/test split 80/20
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+    # Fit linear regression
+    model = LinearRegression()
+    model.fit(X_train, y_train)
+
+    # Predict and evaluate
+    y_pred = model.predict(X_test)
+    mae = mean_absolute_error(y_test, y_pred)
+    r2 = r2_score(y_test, y_pred)
+    print(f"\nML Bonus: Linear Regression results for target '{target}':")
+    print("MAE:", round(mae, 3))
+    print("R^2:", round(r2, 3))
+
+    # Make predictions for 2 new data points (use two rows from X_test as examples)
+    if X_test.shape[0] >= 2:
+        new_samples = X_test.iloc[:2]
+        preds = model.predict(new_samples)
+        print("\nPredictions for 2 sample rows (first two rows of X_test):")
+        for i, p in enumerate(preds, 1):
+            print(f"Sample {i} predicted {target}: {p:.2f}")
+        # Interpret results in your report: e.g., "Model predicts these students will score ~X in math."
+else:
+    print("\nNo numeric target column named 'math score' found. Adjust 'target' variable to a numeric column in your dataset.")
